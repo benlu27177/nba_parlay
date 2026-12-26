@@ -1,0 +1,3 @@
+__pycache__/
+# ESPN downloads, model caches and the local ledger (rebuilt or created on the first run)
+data/
