@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import time
 from concurrent.futures import ThreadPoolExecutor
 from datetime import date, datetime, timedelta, timezone
@@ -255,11 +256,23 @@ RULED_OUT = r"ruled out|won't play|will not play|out for|not play|sidelined|will
 WEEKDAYS = ["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"]
 
 
+# a weekday that dates the report rather than a game ("the coach said Sunday that ...")
+_REPORT_DAY = re.compile(r"\b(?:said|says|announced|confirmed|reported|revealed|relayed|told reporters)\s+(?:on\s+)?"
+                         r"(?:monday|tuesday|wednesday|thursday|friday|saturday|sunday)\b")
+# a multi-game absence, which a weekday in the note doesn't limit to one game
+_LONG_ABSENCE = re.compile(r"miss at least|extended period|indefinitely|(?:for|rest of|remainder of) the season|"
+                           r"season-ending|\b(?:weeks?|months?)\b")
+
+
 def _stale_note(note: str, game_day: date | None) -> bool:
-    """A note about a specific other day ("won't play Wednesday") says nothing about tonight."""
+    """A note about a specific other day ("won't play Wednesday") says nothing about tonight. A weekday that
+    dates the report ("said Sunday that he'll miss at least another week") doesn't count, and neither does
+    any weekday in a note about a multi-game absence."""
     if game_day is None:
         return False
-    n = (note or "").lower()
+    n = _REPORT_DAY.sub("", (note or "").lower())
+    if _LONG_ABSENCE.search(n):
+        return False
     days = [d for d in WEEKDAYS if d in n]
     return bool(days) and WEEKDAYS[game_day.weekday()] not in days
 
